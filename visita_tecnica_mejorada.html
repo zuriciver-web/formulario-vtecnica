@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Visita Técnica Mejorada</title>
+<style>
+body{font-family:Arial,sans-serif;margin:20px;background:#f6f8fb;color:#0b2540}
+h1{color:#0b3d91}
+label{display:block;margin-top:10px;font-weight:bold}
+input,select,textarea{width:100%;padding:8px;margin-top:5px;border-radius:8px;border:1px solid #ccc}
+button{margin-top:15px;padding:10px 20px;border:none;background:#007b8f;color:#fff;border-radius:8px;cursor:pointer}
+button:hover{background:#005f6b}
+img{max-width:100%;margin-top:10px;border-radius:10px}
+.section{background:#fff;padding:20px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,0.1);margin-bottom:20px}
+#historial table{width:100%;border-collapse:collapse;margin-top:10px}
+#historial th,#historial td{border:1px solid #ccc;padding:8px;text-align:left}
+#historial th{background:#007b8f;color:#fff}
+#status{margin-left:10px;font-style:italic}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+<h1>Formulario de Visita Técnica</h1>
+<div class="section">
+<label>Código de proyecto:</label>
+<input id="codigoProyecto" type="text" />
+<label>Cliente:</label>
+<input id="cliente" type="text" />
+<label>Dirección:</label>
+<input id="direccion" type="text" />
+<label>Coordenadas (GPS):</label>
+<input id="coordenadas" type="text" readonly />
+<a id="mapLink" href="#" target="_blank" style="display:inline-block;margin-top:5px;">Ver en Maps</a>
+<button onclick="obtenerCoordenadas()">Obtener coordenadas</button>
+<label>Contacto:</label>
+<input id="contacto" type="text" />
+<label>Fono de contacto:</label>
+<input id="fonoContacto" type="text" />
+<label>Requiere permisos:</label>
+<select id="requierePermisos"><option value="Sí">Sí</option><option value="No">No</option></select>
+<label>Tiempo estimado de construcción:</label>
+<input id="tiempoEstimado" type="text" placeholder="Ej: 3 días" />
+<label>Instalar rack:</label>
+<select id="instalarRack"><option value="Sí">Sí</option><option value="No">No</option></select>
+<label>Notas adicionales:</label>
+<textarea id="notas" rows="3"></textarea>
+<button onclick="limpiarFormulario()" style="background:#ff4d4d">Limpiar formulario</button>
+</div>
+
+<div class="section">
+<h2>Fotos</h2>
+<label>Ingreso de FIBRA:</label>
+<input id="fotoIngreso" type="file" accept="image/*" capture="environment" onchange="previewImage(this, 'previewIngreso')" />
+<img id="previewIngreso" />
+<label>Recorrido de FIBRA:</label>
+<input id="fotoRecorrido" type="file" accept="image/*" capture="environment" onchange="previewImage(this, 'previewRecorrido')" />
+<img id="previewRecorrido" />
+<label>Foto de sala destino (opcional):</label>
+<input id="fotoSala" type="file" accept="image/*" capture="environment" onchange="previewImage(this, 'previewSala')" />
+<img id="previewSala" />
+</div>
+
+<div class="buttons">
+<button onclick="guardarVisita()">Generar PDF y Guardar</button>
+<button onclick="exportarCSV()">Exportar historial a CSV</button>
+<span id="status"></span>
+</div>
+
+<div id="historial" class="section">
+<h2>Historial de Visitas</h2>
+<table>
+<thead><tr><th>Código</th><th>Cliente</th><th>Dirección</th><th>Coordenadas</th><th>Fecha</th><th>Acciones</th></tr></thead>
+<tbody id="tablaHistorial"></tbody>
+</table>
+</div>
+
+<script>
+function obtenerCoordenadas(){
+  if(navigator.geolocation){
+    document.getElementById('status').textContent='Obteniendo coordenadas...';
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const lat=pos.coords.latitude.toFixed(6);
+      const lon=pos.coords.longitude.toFixed(6);
+      document.getElementById('coordenadas').value=`${lat}, ${lon}`;
+      document.getElementById('mapLink').href=`https://www.google.com/maps?q=${lat},${lon}`;
+      document.getElementById('status').textContent='Coordenadas obtenidas';
+    }, err=>{alert('No se pudo obtener la ubicación. Asegúrese de permitir permisos.'); document.getElementById('status').textContent='';});
+  } else {alert('Geolocalización no soportada');}
+}
+
+function previewImage(input,id){
+  const file=input.files[0];
+  if(file){
+    const reader=new FileReader();
+    reader.onload=e=>{document.getElementById(id).src=e.target.result;};
+    reader.readAsDataURL(file);
+  }
+}
+
+function limpiarFormulario(){
+  ['codigoProyecto','cliente','direccion','coordenadas','contacto','fonoContacto','tiempoEstimado','notas'].forEach(id=>document.getElementById(id).value='');
+  ['requierePermisos','instalarRack'].forEach(id=>document.getElementById(id).value='Sí');
+  ['fotoIngreso','fotoRecorrido','fotoSala'].forEach(id=>document.getElementById(id).value='');
+  ['previewIngreso','previewRecorrido','previewSala'].forEach(id=>document.getElementById(id).src='');
+  document.getElementById('mapLink').href='#';
+  document.getElementById('status').textContent='Formulario limpio';
+}
+
+function guardarVisita(){
+  const data={
+    codigoProyecto:document.getElementById('codigoProyecto').value,
+    cliente:document.getElementById('cliente').value,
+    direccion:document.getElementById('direccion').value,
+    coordenadas:document.getElementById('coordenadas').value,
+    contacto:document.getElementById('contacto').value,
+    fonoContacto:document.getElementById('fonoContacto').value,
+    requierePermisos:document.getElementById('requierePermisos').value,
+    tiempoEstimado:document.getElementById('tiempoEstimado').value,
+    instalarRack:document.getElementById('instalarRack').value,
+    notas:document.getElementById('notas').value,
+    fecha:new Date().toLocaleString(),
+    fotos:{
+      ingreso:document.getElementById('previewIngreso').src||'',
+      recorrido:document.getElementById('previewRecorrido').src||'',
+      sala:document.getElementById('previewSala').src||''
+    }
+  };
+  let visitas=JSON.parse(localStorage.getItem('visitasTecnicas')||'[]');
+  visitas.push(data);
+  localStorage.setItem('visitasTecnicas',JSON.stringify(visitas));
+  document.getElementById('status').textContent='Generando PDF...';
+  setTimeout(()=>{generarPDF(data); actualizarHistorial(); document.getElementById('status').textContent='PDF generado y registro guardado';},500);
+}
+
+function generarPDF(data){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF();
+  let y=10;
+  doc.setFontSize(16); doc.text('Informe de Visita Técnica',10,y); y+=10;
+  doc.setFontSize(12); doc.text(`Fecha de generación: ${new Date().toLocaleString()}`,10,y); y+=10;
+  const items=[['Código de proyecto',data.codigoProyecto],['Cliente',data.cliente],['Dirección',data.direccion],['Coordenadas',data.coordenadas],['Contacto',data.contacto],['Fono de contacto',data.fonoContacto],['Requiere permisos',data.requierePermisos],['Tiempo estimado',data.tiempoEstimado],['Instalar rack',data.instalarRack],['Notas',data.notas]];
+  items.forEach(([k,v])=>{doc.setFont(undefined,'bold'); doc.text(`${k}:`,10,y); doc.setFont(undefined,'normal'); doc.text(`${v}`,60,y); y+=8; if(y>270){doc.addPage(); y=10;}});
+  for(const [k,v] of Object.entries(data.fotos)){if(v){doc.addPage(); doc.setFontSize(14); doc.text(k.toUpperCase(),10,10); doc.addImage(v,'JPEG',10,20,180,120);}}
+  doc.save(`Visita_${data.codigoProyecto}_${Date.now()}.pdf`);
+}
+
+function actualizarHistorial(){
+  const tabla=document.getElementById('tablaHistorial'); tabla.innerHTML='';
+  const visitas=JSON.parse(localStorage.getItem('visitasTecnicas')||'[]');
+  visitas.forEach((v,i)=>{
+    const fila=document.createElement('tr');
+    fila.innerHTML=`<td>${v.codigoProyecto}</td><td>${v.cliente}</td><td>${v.direccion}</td><td>${v.coordenadas}</td><td>${v.fecha}</td><td><button onclick='eliminar(${i})'>Eliminar</button></td>`;
+    tabla.appendChild(fila);
+  });
+}
+
+function eliminar(i){
+  let visitas=JSON.parse(localStorage.getItem('visitasTecnicas')||'[]');
+  visitas.splice(i,1); localStorage.setItem('visitasTecnicas',JSON.stringify(visitas));
+  actualizarHistorial();
+}
+
+function exportarCSV(){
+  const visitas=JSON.parse(localStorage.getItem('visitasTecnicas')||'[]');
+  if(!visitas.length){alert('No hay visitas'); return;}
+  const headers=['codigoProyecto','cliente','direccion','coordenadas','contacto','fonoContacto','requierePermisos','tiempoEstimado','instalarRack','notas','fecha','fotoIngreso','fotoRecorrido','fotoSala'];
+  const rows=visitas.map(v=>[v.codigoProyecto,v.cliente,v.direccion,v.coordenadas,v.contacto,v.fonoContacto,v.requierePermisos,v.tiempoEstimado,v.instalarRack,v.notas,v.fecha,v.fotos.ingreso?'Sí':'',v.fotos.recorrido?'Sí':'',v.fotos.sala?'Sí':'']);
+  const csv=[headers.join(','),...rows.map(r=>r.map(c=>`"${c||''}"`).join(','))].join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const link=document.createElement('a'); link.href=URL.createObjectURL(blob); link.download='visitas_tecnicas.csv'; link.click();
+}
+
+window.onload=actualizarHistorial;
+</script>
+</body>
+</html>
